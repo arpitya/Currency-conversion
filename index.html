@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Live Currency Converter — Created by Arpitya</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#4f46e5;
+      --glass: rgba(255,255,255,0.7);
+      --shadow: 0 6px 18px rgba(16,24,40,0.08);
+      --radius:14px;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{
+      margin:0;background:linear-gradient(180deg,var(--bg),#eef2ff 120px);
+      min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+      color:#0f172a;
+    }
+    .wrap{
+      width:100%;max-width:920px;margin:16px;
+    }
+    header{
+      display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;
+    }
+    header h1{font-size:1.25rem;margin:0;font-weight:700;}
+    header p{margin:0;color:var(--muted);font-size:0.95rem;}
+    .card{
+      background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;
+    }
+    .grid{
+      display:grid;grid-template-columns: repeat(2,1fr);gap:14px;
+    }
+    label{display:block;font-size:0.85rem;margin-bottom:8px;color:var(--muted);}
+    select,input[type="number"]{
+      width:100%;padding:10px 12px;border-radius:10px;border:1px solid #e6e9f2;background:linear-gradient(180deg,#fff,#fbfdff);
+      font-size:1rem;outline:none;
+    }
+    .controls{
+      display:flex;gap:12px;align-items:end;grid-column: 1 / -1;margin-top:10px;
+      flex-wrap:wrap;
+    }
+    .btn{
+      background:linear-gradient(90deg,var(--accent),#7c3aed);
+      color:white;border:none;padding:11px 16px;border-radius:10px;font-weight:600;cursor:pointer;
+      box-shadow:0 6px 14px rgba(79,70,229,0.18);
+    }
+    .btn:disabled{opacity:0.6;cursor:not-allowed}
+    .result{
+      margin-top:16px;padding:14px;border-radius:10px;background:linear-gradient(180deg,#f8fafc,#ffffff);
+      border:1px solid #eef2ff;
+    }
+    .small{font-size:0.9rem;color:var(--muted)}
+    .muted{color:var(--muted);font-size:0.9rem}
+    .center{display:flex;align-items:center;gap:8px}
+    .swap{
+      background:var(--glass);border:1px dashed #e6e9f2;padding:8px;border-radius:10px;cursor:pointer;
+      display:inline-flex;align-items:center;justify-content:center;
+    }
+    @media (max-width:720px){
+      .grid{grid-template-columns: 1fr;}
+      .controls{flex-direction:column;align-items:stretch;}
+      header{flex-direction:column;align-items:flex-start;gap:8px}
+    }
+    .watermark{
+      position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:0.85rem;color:#111827;
+      opacity:0.12;pointer-events:none;user-select:none;font-weight:600;
+    }
+    .spinner{width:20px;height:20px;border-radius:50%;border:3px solid rgba(0,0,0,0.08);border-top-color:var(--accent);animation:spin 1s linear infinite;display:inline-block}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Live Currency Converter</h1>
+        <p class="muted">Convert between currencies using live exchange rates.</p>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="converter-heading">
+      <h2 id="converter-heading" style="margin:0 0 12px 0;font-size:1rem">Convert currencies</h2>
+
+      <div class="grid">
+        <div>
+          <label for="from">From (base currency)</label>
+          <select id="from" aria-label="From currency">
+            <option>Loading…</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="to">To (target currency)</label>
+          <select id="to" aria-label="To currency">
+            <option>Loading…</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div style="flex:1;min-width:160px">
+          <label for="amount">Amount</label>
+          <input id="amount" type="number" min="0" step="any" placeholder="Enter amount (e.g. 12.50)" value="1" />
+        </div>
+
+        <div style="display:flex;align-items:flex-end;gap:10px;">
+          <button id="swap" class="swap" title="Swap currencies" aria-label="Swap currencies">⇄</button>
+          <button id="convert" class="btn">Convert</button>
+        </div>
+      </div>
+
+      <div id="status" class="small muted" style="margin-top:10px"></div>
+
+      <div id="output" class="result" aria-live="polite" style="display:none">
+        <div id="converted" style="font-size:1.25rem;font-weight:700"></div>
+        <div id="rate-info" class="muted small" style="margin-top:6px"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="watermark">Created by Arpitya</div>
+
+  <script>
+    const API_KEY = "7aeafef498c261ddf9581191";
+    const API_URL = `https://v6.exchangerate-api.com/v6/${API_KEY}`;
+
+    const fromSelect = document.getElementById('from');
+    const toSelect = document.getElementById('to');
+    const amountInput = document.getElementById('amount');
+    const convertBtn = document.getElementById('convert');
+    const swapBtn = document.getElementById('swap');
+    const statusEl = document.getElementById('status');
+    const outputEl = document.getElementById('output');
+    const convertedEl = document.getElementById('converted');
+    const rateInfoEl = document.getElementById('rate-info');
+
+    function setStatus(text, withSpinner = false) {
+      statusEl.innerHTML = withSpinner ? ('<span class="spinner"></span> ' + (text||'')) : (text||'');
+    }
+
+    async function fetchSymbols(){
+      try {
+        setStatus('Loading available currencies…', true);
+        const res = await fetch(`${API_URL}/codes`);
+        const data = await res.json();
+        if (!data || !data.supported_codes) throw new Error('Symbols not available');
+
+        const symbols = data.supported_codes
+          .map(([code, name]) => ({ code, description: name }))
+          .sort((a,b) => a.code.localeCompare(b.code));
+
+        fromSelect.innerHTML = '';
+        toSelect.innerHTML = '';
+        for (const s of symbols){
+          const opt1 = document.createElement('option');
+          opt1.value = s.code;
+          opt1.textContent = `${s.code} — ${s.description}`;
+          fromSelect.appendChild(opt1);
+
+          const opt2 = opt1.cloneNode(true);
+          toSelect.appendChild(opt2);
+        }
+
+        if ([...fromSelect.options].some(o => o.value === 'USD')) fromSelect.value = 'USD';
+        if ([...toSelect.options].some(o => o.value === 'INR')) toSelect.value = 'INR';
+        setStatus('');
+      } catch (err) {
+        setStatus('Could not load currency list. Try reloading the page.');
+        console.error(err);
+      }
+    }
+
+    async function doConvert(){
+      const amount = Number(amountInput.value);
+      const from = fromSelect.value;
+      const to = toSelect.value;
+      if (!from || !to) { setStatus('Choose both currencies.'); return; }
+      if (!isFinite(amount) || amount < 0) { setStatus('Enter a valid amount (≥ 0).'); return; }
+
+      convertBtn.disabled = true;
+      setStatus('Converting…', true);
+      outputEl.style.display = 'none';
+      convertedEl.textContent = '';
+      rateInfoEl.textContent = '';
+
+      try {
+        const url = `${API_URL}/latest/${from}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data || !data.conversion_rates || !data.conversion_rates[to]) {
+          throw new Error('Conversion failed');
+        }
+
+        const rate = data.conversion_rates[to];
+        const result = amount * rate;
+
+        let formatted;
+        try {
+          formatted = new Intl.NumberFormat(undefined, { style: 'currency', currency: to }).format(result);
+        } catch(e) {
+          formatted = `${result.toFixed(2)} ${to}`;
+        }
+
+        convertedEl.textContent = formatted;
+        rateInfoEl.textContent = `1 ${from} = ${rate} ${to}`;
+        outputEl.style.display = 'block';
+        setStatus('');
+      } catch (err) {
+        console.error(err);
+        setStatus('Conversion failed. Please try again.');
+      } finally {
+        convertBtn.disabled = false;
+      }
+    }
+
+    swapBtn.addEventListener('click', () => {
+      const tmp = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = tmp;
+      if (amountInput.value) doConvert();
+    });
+
+    convertBtn.addEventListener('click', doConvert);
+    amountInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConvert(); });
+
+    fetchSymbols();
+  </script>
+</body>
+</html>
